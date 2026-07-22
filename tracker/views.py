@@ -10,18 +10,37 @@ from django.db.models import Count, Q
 
 from .models import Batch, Student, AttendanceRecord
 from .forms import BatchForm, StudentForm
+from django.contrib.auth import authenticate, login, logout
 
+def login_page(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        password = request.POST.get('password')
+        user = authenticate(request, username=email, password=password)
+        if user:
+            login(request, user)
+            return redirect('home')
+        else:
+            print("==============login function")
+            messages.error(request, 'Invalid email or password.')
+    return render(request, 'tracker/login.html')
 
 def home(request):
-    batches = Batch.objects.annotate(student_count=Count('students'))
-    return render(request, 'tracker/home.html', {'batches': batches})
+    if request.user.is_authenticated:
 
+        batches = Batch.objects.filter(user=request.user).annotate(student_count=Count('students'))
+        return render(request, 'tracker/home.html', {'batches': batches})
+    else:
+        return redirect('login')
 
 def add_batch(request):
     if request.method == 'POST':
-        form = BatchForm(request.POST)
-        if form.is_valid():
-            form.save()
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        user = request.user
+        if user.is_authenticated:
+            batch = Batch.objects.create(name=name, description=description, user=user)
+
             messages.success(request, 'Batch created successfully.')
             return redirect('home')
     else:

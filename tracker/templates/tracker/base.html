@@ -9,7 +9,7 @@
 </head>
 <body>
     <header class="navbar">
-        <a href="{% url 'home' %}" class="brand">📋 Attendance Tracker</a>
+        <a href="{% url 'home' %}" class="brand">📋 Attendance Tracker - {{ user.username }}</a>
         <nav>
             <a href="{% url 'home' %}">Batches</a>
             <a href="{% url 'add_batch' %}">+ New Batch</a>
