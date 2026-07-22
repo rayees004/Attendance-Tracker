@@ -1,0 +1,39 @@
+{% extends 'tracker/base.html' %}
+{% block title %}{{ batch.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>{{ batch.name }}</h1>
+    <div class="card-actions">
+        <a class="btn btn-primary" href="{% url 'mark_attendance' batch.id %}">Mark Attendance</a>
+        <a class="btn btn-outline" href="{% url 'attendance_report' batch.id %}">View Report</a>
+        <a class="btn" href="{% url 'add_student' %}?batch={{ batch.id }}">+ Add Student</a>
+    </div>
+</div>
+<p class="muted">{{ batch.description }}</p>
+
+{% if students %}
+<table class="data-table">
+    <thead>
+        <tr><th>Roll No.</th><th>Name</th><th>Email</th><th>Phone</th><th></th></tr>
+    </thead>
+    <tbody>
+        {% for s in students %}
+        <tr>
+            <td>{{ s.roll_number }}</td>
+            <td>{{ s.name }}</td>
+            <td>{{ s.email }}</td>
+            <td>{{ s.phone }}</td>
+            <td>
+                <form method="post" action="{% url 'delete_student' s.id %}" onsubmit="return confirm('Remove {{ s.name }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty-state">No students in this batch yet. <a href="{% url 'add_student' %}?batch={{ batch.id }}">Add one</a>.</p>
+{% endif %}
+{% endblock %}

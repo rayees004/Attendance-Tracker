@@ -1,0 +1,24 @@
+{% extends 'tracker/base.html' %}
+{% block title %}Batches{% endblock %}
+{% block content %}
+<h1>Batches</h1>
+
+{% if batches %}
+<div class="card-grid">
+    {% for batch in batches %}
+    <div class="card">
+        <h2>{{ batch.name }}</h2>
+        <p class="muted">{{ batch.description|default:"No description" }}</p>
+        <p><strong>{{ batch.student_count }}</strong> student{{ batch.student_count|pluralize }}</p>
+        <div class="card-actions">
+            <a class="btn" href="{% url 'batch_detail' batch.id %}">View</a>
+            <a class="btn btn-primary" href="{% url 'mark_attendance' batch.id %}">Mark Attendance</a>
+            <a class="btn btn-outline" href="{% url 'attendance_report' batch.id %}">Report</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="empty-state">No batches yet. <a href="{% url 'add_batch' %}">Create your first batch</a>.</p>
+{% endif %}
+{% endblock %}

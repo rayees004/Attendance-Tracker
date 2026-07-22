@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Attendance Tracker{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+    <header class="navbar">
+        <a href="{% url 'home' %}" class="brand">📋 Attendance Tracker</a>
+        <nav>
+            <a href="{% url 'home' %}">Batches</a>
+            <a href="{% url 'add_batch' %}">+ New Batch</a>
+            <a href="{% url 'add_student' %}">+ Add Student</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% if messages %}
+            <div class="messages">
+                {% for message in messages %}
+                    <div class="message {{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>Attendance Tracker &middot; Built with Django</p>
+    </footer>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

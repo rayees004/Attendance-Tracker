@@ -1,0 +1,42 @@
+{% extends 'tracker/base.html' %}
+{% load static %}
+{% block title %}Mark Attendance - {{ batch.name }}{% endblock %}
+{% block content %}
+{% csrf_token %}
+<div class="page-header">
+    <h1>Mark Attendance &middot; {{ batch.name }}</h1>
+    <div class="date-picker">
+        <label for="attendance-date">Date:</label>
+        <input type="date" id="attendance-date" value="{{ date }}">
+    </div>
+</div>
+
+<div class="bulk-actions">
+    <button class="btn btn-outline btn-sm" id="mark-all-present">Mark All Present</button>
+    <button class="btn btn-outline btn-sm" id="mark-all-absent">Mark All Absent</button>
+</div>
+
+<table class="data-table" id="attendance-table">
+    <thead>
+        <tr><th>Roll No.</th><th>Name</th><th>Status</th></tr>
+    </thead>
+    <tbody id="attendance-body">
+        <!-- rows injected by JS -->
+    </tbody>
+</table>
+
+<div class="save-bar">
+    <span id="save-status" class="muted"></span>
+    <button class="btn btn-primary" id="save-attendance-btn">Save Attendance</button>
+</div>
+
+<script id="students-data" type="application/json">{{ students_json|safe }}</script>
+<script>
+    window.BATCH_ID = {{ batch.id }};
+    window.SAVE_URL = "{% url 'save_attendance' batch.id %}";
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'tracker/js/script.js' %}"></script>
+{% endblock %}

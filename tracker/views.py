@@ -1,0 +1,159 @@
+import json
+import datetime
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from django.db.models import Count, Q
+
+from .models import Batch, Student, AttendanceRecord
+from .forms import BatchForm, StudentForm
+
+
+def home(request):
+    batches = Batch.objects.annotate(student_count=Count('students'))
+    return render(request, 'tracker/home.html', {'batches': batches})
+
+
+def add_batch(request):
+    if request.method == 'POST':
+        form = BatchForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Batch created successfully.')
+            return redirect('home')
+    else:
+        form = BatchForm()
+    return render(request, 'tracker/add_batch.html', {'form': form})
+
+
+def add_student(request):
+    batch_id = request.GET.get('batch')
+    initial = {}
+    if batch_id:
+        initial['batch'] = batch_id
+
+    if request.method == 'POST':
+        form = StudentForm(request.POST)
+        if form.is_valid():
+            student = form.save()
+            messages.success(request, f'Student {student.name} added to {student.batch.name}.')
+            return redirect('batch_detail', batch_id=student.batch.id)
+    else:
+        form = StudentForm(initial=initial)
+    return render(request, 'tracker/add_student.html', {'form': form})
+
+
+def batch_detail(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    students = batch.students.all()
+    return render(request, 'tracker/batch_detail.html', {'batch': batch, 'students': students})
+
+
+def delete_student(request, student_id):
+    student = get_object_or_404(Student, id=student_id)
+    batch_id = student.batch.id
+    student.delete()
+    messages.success(request, 'Student removed.')
+    return redirect('batch_detail', batch_id=batch_id)
+
+
+def mark_attendance(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    date_str = request.GET.get('date') or datetime.date.today().isoformat()
+    students = batch.students.all()
+
+    existing = {
+        rec.student_id: rec.status
+        for rec in AttendanceRecord.objects.filter(batch=batch, date=date_str)
+    }
+
+    student_data = [
+        {
+            'id': s.id,
+            'roll_number': s.roll_number,
+            'name': s.name,
+            'status': existing.get(s.id, 'P'),
+        }
+        for s in students
+    ]
+
+    context = {
+        'batch': batch,
+        'date': date_str,
+        'students_json': json.dumps(student_data),
+        'students': students,
+    }
+    return render(request, 'tracker/mark_attendance.html', context)
+
+
+@csrf_exempt
+@require_POST
+def save_attendance(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    try:
+        payload = json.loads(request.body)
+        date_str = payload['date']
+        records = payload['records']  # list of {student_id, status}
+    except (KeyError, json.JSONDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid payload'}, status=400)
+
+    saved = 0
+    for item in records:
+        student_id = item.get('student_id')
+        status = item.get('status', 'P')
+        if status not in dict(AttendanceRecord.STATUS_CHOICES):
+            continue
+        try:
+            student = Student.objects.get(id=student_id, batch=batch)
+        except Student.DoesNotExist:
+            continue
+        AttendanceRecord.objects.update_or_create(
+            student=student,
+            date=date_str,
+            defaults={'status': status, 'batch': batch},
+        )
+        saved += 1
+
+    return JsonResponse({'ok': True, 'saved': saved, 'date': date_str})
+
+
+def attendance_report(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    students = batch.students.all()
+
+    start = request.GET.get('start')
+    end = request.GET.get('end')
+
+    records = AttendanceRecord.objects.filter(batch=batch)
+    if start:
+        records = records.filter(date__gte=start)
+    if end:
+        records = records.filter(date__lte=end)
+
+    summary = []
+    for s in students:
+        s_records = records.filter(student=s)
+        total = s_records.count()
+        present = s_records.filter(status='P').count()
+        absent = s_records.filter(status='A').count()
+        late = s_records.filter(status='L').count()
+        percentage = round((present + late) / total * 100, 1) if total else 0
+        summary.append({
+            'student': s,
+            'total': total,
+            'present': present,
+            'absent': absent,
+            'late': late,
+            'percentage': percentage,
+        })
+
+    context = {
+        'batch': batch,
+        'summary': summary,
+        'start': start or '',
+        'end': end or '',
+    }
+    return render(request, 'tracker/attendance_report.html', context)
