@@ -14,4 +14,5 @@ urlpatterns = [
     path('batch/<int:batch_id>/report/export/', views.export_attendance_report, name='export_attendance_report'),
     path('batch/<int:batch_id>/student/<int:student_id>/report/', views.student_attendance_report, name='student_attendance_report'),
     path('batch/<int:batch_id>/student/<int:student_id>/report/export/', views.export_student_attendance_report, name='export_student_attendance_report'),
+    path('logout/', views.logout_user, name='logout'),
 ]

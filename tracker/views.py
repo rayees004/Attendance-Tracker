@@ -25,6 +25,12 @@ def login_page(request):
             messages.error(request, 'Invalid email or password.')
     return render(request, 'tracker/login.html')
 
+
+def logout_user(request):
+    logout(request)
+    return redirect('login')
+
+
 def home(request):
     if request.user.is_authenticated:
         batches = Batch.objects.filter(user=request.user).annotate(student_count=Count('students'))
