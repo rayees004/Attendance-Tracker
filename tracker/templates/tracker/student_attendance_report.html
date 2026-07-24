@@ -10,6 +10,7 @@
     <label>To: <input type="date" name="end" value="{{ end }}"></label>
     <button type="submit" class="btn btn-outline btn-sm">Filter</button>
     <a href="{% url 'attendance_report' batch.id %}?start={{ start }}&end={{ end }}" class="btn btn-outline btn-sm">Back to Batch Report</a>
+    <a href="{% url 'export_student_attendance_report' batch.id student.id %}?start={{ start }}&end={{ end }}" class="btn btn-primary btn-sm">Download Excel</a>
 </form>
 
 <p><strong>Batch:</strong> {{ batch.name }}<br>

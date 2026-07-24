@@ -240,3 +240,37 @@ def student_attendance_report(request, batch_id, student_id):
         'end': end or '',
     }
     return render(request, 'tracker/student_attendance_report.html', context)
+
+
+def export_student_attendance_report(request, batch_id, student_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    student = get_object_or_404(Student, id=student_id, batch=batch)
+    start = request.GET.get('start')
+    end = request.GET.get('end')
+
+    records = AttendanceRecord.objects.filter(batch=batch, student=student)
+    if start:
+        records = records.filter(date__gte=start)
+    if end:
+        records = records.filter(date__lte=end)
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = 'Student Attendance'
+    sheet.append(['Batch', batch.name])
+    sheet.append(['Student', student.name])
+    sheet.append(['Roll No.', student.roll_number])
+    sheet.append([])
+    sheet.append(['Date', 'Status'])
+
+    for record in records.order_by('date'):
+        sheet.append([record.date, record.get_status_display()])
+
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    safe_name = ''.join(ch if ch.isalnum() else '_' for ch in student.name.lower())
+    filename = f'student_attendance_{safe_name}.xlsx'
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    workbook.save(response)
+    return response
