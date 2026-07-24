@@ -9,6 +9,7 @@
     <label>From: <input type="date" name="start" value="{{ start }}"></label>
     <label>To: <input type="date" name="end" value="{{ end }}"></label>
     <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    <a href="{% url 'export_attendance_report' batch.id %}?start={{ start }}&end={{ end }}" class="btn btn-primary btn-sm">Download Excel</a>
 </form>
 
 <table class="data-table">

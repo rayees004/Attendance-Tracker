@@ -3,10 +3,11 @@ import datetime
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.db.models import Count, Q
+from openpyxl import Workbook
 
 from .models import Batch, Student, AttendanceRecord
 from .forms import BatchForm, StudentForm
@@ -21,13 +22,11 @@ def login_page(request):
             login(request, user)
             return redirect('home')
         else:
-            print("==============login function")
             messages.error(request, 'Invalid email or password.')
     return render(request, 'tracker/login.html')
 
 def home(request):
     if request.user.is_authenticated:
-
         batches = Batch.objects.filter(user=request.user).annotate(student_count=Count('students'))
         return render(request, 'tracker/home.html', {'batches': batches})
     else:
@@ -40,7 +39,6 @@ def add_batch(request):
         user = request.user
         if user.is_authenticated:
             batch = Batch.objects.create(name=name, description=description, user=user)
-
             messages.success(request, 'Batch created successfully.')
             return redirect('home')
     else:
@@ -139,13 +137,8 @@ def save_attendance(request, batch_id):
     return JsonResponse({'ok': True, 'saved': saved, 'date': date_str})
 
 
-def attendance_report(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+def _build_attendance_summary(batch, start=None, end=None):
     students = batch.students.all()
-
-    start = request.GET.get('start')
-    end = request.GET.get('end')
-
     records = AttendanceRecord.objects.filter(batch=batch)
     if start:
         records = records.filter(date__gte=start)
@@ -153,21 +146,29 @@ def attendance_report(request, batch_id):
         records = records.filter(date__lte=end)
 
     summary = []
-    for s in students:
-        s_records = records.filter(student=s)
-        total = s_records.count()
-        present = s_records.filter(status='P').count()
-        absent = s_records.filter(status='A').count()
-        late = s_records.filter(status='L').count()
+    for student in students:
+        student_records = records.filter(student=student)
+        total = student_records.count()
+        present = student_records.filter(status='P').count()
+        absent = student_records.filter(status='A').count()
+        late = student_records.filter(status='L').count()
         percentage = round((present + late) / total * 100, 1) if total else 0
         summary.append({
-            'student': s,
+            'student': student,
             'total': total,
             'present': present,
             'absent': absent,
             'late': late,
             'percentage': percentage,
         })
+    return summary
+
+
+def attendance_report(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    start = request.GET.get('start')
+    end = request.GET.get('end')
+    summary = _build_attendance_summary(batch, start=start, end=end)
 
     context = {
         'batch': batch,
@@ -176,3 +177,36 @@ def attendance_report(request, batch_id):
         'end': end or '',
     }
     return render(request, 'tracker/attendance_report.html', context)
+
+
+def export_attendance_report(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    start = request.GET.get('start')
+    end = request.GET.get('end')
+    summary = _build_attendance_summary(batch, start=start, end=end)
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = 'Attendance Report'
+    headers = ['Roll No.', 'Name', 'Present', 'Absent', 'Late', 'Total Marked', '%']
+    sheet.append(headers)
+
+    for row in summary:
+        sheet.append([
+            row['student'].roll_number,
+            row['student'].name,
+            row['present'],
+            row['absent'],
+            row['late'],
+            row['total'],
+            f"{row['percentage']}%",
+        ])
+
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    safe_name = ''.join(ch if ch.isalnum() else '_' for ch in batch.name.lower())
+    filename = f'attendance_report_{safe_name}.xlsx'
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    workbook.save(response)
+    return response
