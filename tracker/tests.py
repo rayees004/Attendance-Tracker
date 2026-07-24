@@ -27,3 +27,11 @@ class AttendanceReportExportTests(TestCase):
         )
         self.assertIn('attachment; filename="attendance_report_batch_1.xlsx"', response['Content-Disposition'])
         self.assertTrue(response.content.startswith(b'PK'))
+
+    def test_student_report_page_renders_student_history(self):
+        response = self.client.get(reverse('student_attendance_report', args=[self.batch.id, self.student.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Alice')
+        self.assertContains(response, 'Present')
+        self.assertContains(response, 'Absent')

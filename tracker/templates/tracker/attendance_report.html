@@ -20,7 +20,11 @@
         {% for row in summary %}
         <tr>
             <td>{{ row.student.roll_number }}</td>
-            <td>{{ row.student.name }}</td>
+            <td>
+                <a href="{% url 'student_attendance_report' batch.id row.student.id %}?start={{ start }}&end={{ end }}">
+                    {{ row.student.name }}
+                </a>
+            </td>
             <td>{{ row.present }}</td>
             <td>{{ row.absent }}</td>
             <td>{{ row.late }}</td>

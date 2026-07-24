@@ -210,3 +210,33 @@ def export_attendance_report(request, batch_id):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     workbook.save(response)
     return response
+
+
+def student_attendance_report(request, batch_id, student_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    student = get_object_or_404(Student, id=student_id, batch=batch)
+    start = request.GET.get('start')
+    end = request.GET.get('end')
+
+    records = AttendanceRecord.objects.filter(batch=batch, student=student)
+    if start:
+        records = records.filter(date__gte=start)
+    if end:
+        records = records.filter(date__lte=end)
+
+    history = []
+    for record in records.order_by('date'):
+        history.append({
+            'date': record.date,
+            'status': record.get_status_display(),
+            'status_code': record.status,
+        })
+
+    context = {
+        'batch': batch,
+        'student': student,
+        'history': history,
+        'start': start or '',
+        'end': end or '',
+    }
+    return render(request, 'tracker/student_attendance_report.html', context)

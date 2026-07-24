@@ -1,0 +1,33 @@
+{% extends 'tracker/base.html' %}
+{% block title %}Student Report - {{ student.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Student Attendance Report &middot; {{ student.name }}</h1>
+</div>
+
+<form method="get" class="filter-bar">
+    <label>From: <input type="date" name="start" value="{{ start }}"></label>
+    <label>To: <input type="date" name="end" value="{{ end }}"></label>
+    <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    <a href="{% url 'attendance_report' batch.id %}?start={{ start }}&end={{ end }}" class="btn btn-outline btn-sm">Back to Batch Report</a>
+</form>
+
+<p><strong>Batch:</strong> {{ batch.name }}<br>
+<strong>Roll No.:</strong> {{ student.roll_number }}</p>
+
+<table class="data-table">
+    <thead>
+        <tr><th>Date</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+        {% for item in history %}
+        <tr>
+            <td>{{ item.date }}</td>
+            <td>{{ item.status }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="2">No attendance records found for this period.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
