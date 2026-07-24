@@ -55,28 +55,48 @@ def add_batch(request):
 def add_student(request):
     batch_id = request.GET.get('batch')
     initial = {}
+    form = StudentForm(user=request.user)
+
     if batch_id:
         initial['batch'] = batch_id
+        batch = get_object_or_404(Batch, id=batch_id, user=request.user)
+        initial['batch'] = batch.id
+    else:
+        batch = None
 
     if request.method == 'POST':
-        form = StudentForm(request.POST)
+        form = StudentForm(request.POST, user=request.user)
         if form.is_valid():
-            student = form.save()
+            student = form.save(commit=False)
+            if not request.user.is_authenticated:
+                messages.error(request, 'Please log in first.')
+                return redirect('login')
+            batch_from_form = form.cleaned_data.get('batch')
+            if batch_from_form and batch_from_form.user != request.user:
+                messages.error(request, 'You can only add students to your own batches.')
+                return redirect('home')
+            student.batch = batch_from_form
+            student.save()
             messages.success(request, f'Student {student.name} added to {student.batch.name}.')
             return redirect('batch_detail', batch_id=student.batch.id)
-    else:
-        form = StudentForm(initial=initial)
+        else:
+            messages.info(request, 'Please fill in the student details.')
+
+    if batch_id and batch is None:
+        return redirect('home')
+
+    form.initial = initial
     return render(request, 'tracker/add_student.html', {'form': form})
 
 
 def batch_detail(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     students = batch.students.all()
     return render(request, 'tracker/batch_detail.html', {'batch': batch, 'students': students})
 
 
 def delete_student(request, student_id):
-    student = get_object_or_404(Student, id=student_id)
+    student = get_object_or_404(Student, id=student_id, batch__user=request.user)
     batch_id = student.batch.id
     student.delete()
     messages.success(request, 'Student removed.')
@@ -84,7 +104,7 @@ def delete_student(request, student_id):
 
 
 def mark_attendance(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     date_str = request.GET.get('date') or datetime.date.today().isoformat()
     students = batch.students.all()
 
@@ -115,7 +135,7 @@ def mark_attendance(request, batch_id):
 @csrf_exempt
 @require_POST
 def save_attendance(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     try:
         payload = json.loads(request.body)
         date_str = payload['date']
@@ -171,7 +191,7 @@ def _build_attendance_summary(batch, start=None, end=None):
 
 
 def attendance_report(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     start = request.GET.get('start')
     end = request.GET.get('end')
     summary = _build_attendance_summary(batch, start=start, end=end)
@@ -186,7 +206,7 @@ def attendance_report(request, batch_id):
 
 
 def export_attendance_report(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     start = request.GET.get('start')
     end = request.GET.get('end')
     summary = _build_attendance_summary(batch, start=start, end=end)
@@ -219,7 +239,7 @@ def export_attendance_report(request, batch_id):
 
 
 def student_attendance_report(request, batch_id, student_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     student = get_object_or_404(Student, id=student_id, batch=batch)
     start = request.GET.get('start')
     end = request.GET.get('end')
@@ -249,7 +269,7 @@ def student_attendance_report(request, batch_id, student_id):
 
 
 def export_student_attendance_report(request, batch_id, student_id):
-    batch = get_object_or_404(Batch, id=batch_id)
+    batch = get_object_or_404(Batch, id=batch_id, user=request.user)
     student = get_object_or_404(Student, id=student_id, batch=batch)
     start = request.GET.get('start')
     end = request.GET.get('end')

@@ -12,5 +12,12 @@
     </div>
     {% endfor %}
     <button type="submit" class="btn btn-primary">Add Student</button>
+    {% if messages %}
+        <div class="alert alert-info" role="alert">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
 </form>
 {% endblock %}
